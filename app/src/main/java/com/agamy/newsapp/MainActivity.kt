@@ -38,6 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
@@ -86,6 +89,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun Greeting(modifier: Modifier = Modifier) {
 
+
     val viewModel: NewsViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsState()
     val articles = (uiState as? NewsUiState.Success)?.articles ?: emptyList()
@@ -119,34 +123,44 @@ fun Greeting(modifier: Modifier = Modifier) {
                 article.summary.contains(query, ignoreCase = true)
     }*/
 
+    /*  val visibleArticles = articles.filter { article ->
+          val matchesQuery = query.isBlank() ||
+                  article.title.contains(query, ignoreCase = true) ||
+                  article.summary.contains(query, ignoreCase = true)
+
+          val text = "${article.title} ${article.summary}".lowercase()
+          val matchesCategory = when (selectedCategory) {
+              "All" -> true
+              "Launches" -> listOf("launch", "rocket", "starship", "falcon")
+                  .any { it in text }
+
+              "Crewed Missions" -> listOf("astronaut", "crew", "iss", "human")
+                  .any { it in text }
+
+              "Science" -> listOf("telescope", "research", "study", "scientists")
+                  .any { it in text }
+
+              "Mars" -> listOf("mars", "perseverance", "rover")
+                  .any { it in text }
+
+              "Deep Space" -> listOf("galaxy", "nebula", "black hole", "deep space")
+                  .any { it in text }
+
+              else -> true
+          }
+
+          matchesQuery && matchesCategory
+      }*/
+
     val visibleArticles = articles.filter { article ->
-        val matchesQuery = query.isBlank() ||
+        query.isBlank() ||
                 article.title.contains(query, ignoreCase = true) ||
                 article.summary.contains(query, ignoreCase = true)
-
-        val text = "${article.title} ${article.summary}".lowercase()
-        val matchesCategory = when (selectedCategory) {
-            "All" -> true
-            "Launches" -> listOf("launch", "rocket", "starship", "falcon")
-                .any { it in text }
-
-            "Crewed Missions" -> listOf("astronaut", "crew", "iss", "human")
-                .any { it in text }
-
-            "Science" -> listOf("telescope", "research", "study", "scientists")
-                .any { it in text }
-
-            "Mars" -> listOf("mars", "perseverance", "rover")
-                .any { it in text }
-
-            "Deep Space" -> listOf("galaxy", "nebula", "black hole", "deep space")
-                .any { it in text }
-
-            else -> true
-        }
-
-        matchesQuery && matchesCategory
     }
+
+    val isRefreshing by viewModel.isRefreshing.collectAsState()
+
+
 
     Column(modifier = modifier.fillMaxSize()) {
         Box(modifier = Modifier.weight(1f)) {
@@ -171,7 +185,10 @@ fun Greeting(modifier: Modifier = Modifier) {
                             items(categories) { category ->
                                 FilterChip(
                                     selected = selectedCategory == category,
-                                    onClick = { selectedCategory = category },
+                                    onClick = {
+                                        selectedCategory = category
+                                        viewModel.selectCategory(category)
+                                    },
                                     label = { Text(category) },
                                     shape = RoundedCornerShape(50),
                                     colors = FilterChipDefaults.filterChipColors(
@@ -211,42 +228,52 @@ fun Greeting(modifier: Modifier = Modifier) {
 
                             Text(text = "No articles found", modifier = Modifier.padding(16.dp))
                         } else {
-                            LazyColumn {
-                                items(visibleArticles, key = { it.id }) { article ->
-                                    NewsCard(
-                                        article = article,
-                                        isSaved = article.id in savedIds,
-                                        onSaveClick = {
-                                            viewModel.toggleSaved(article, article.id in savedIds)
-                                        },
-                                        onClick = { navController.navigate("details/${article.id}") }
-                                    )
-                                }
-
-                                item {
-                                    val successState = uiState as? NewsUiState.Success
-                                    if (query.isBlank() && successState?.hasMore == true) {
-                                        Button(
-                                            onClick = { viewModel.loadMoreArticles() },
-                                            enabled = !successState.isLoadingMore,
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(16.dp)
-                                        ) {
-                                            Text(if (successState.isLoadingMore) "Loading..." else "Load more")
-
-                                        }
-                                    }
-                                    successState?.loadMoreError.let { message ->
-                                        message?.let { text ->
-                                            Text(
-                                                text = text,
-                                                modifier = Modifier.padding(16.dp)
-                                            )
-                                        }
-
+                            @OptIn(ExperimentalMaterial3Api::class)
+                            PullToRefreshBox(
+                                isRefreshing = isRefreshing,
+                                onRefresh = { viewModel.refreshArticles() },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                LazyColumn {
+                                    items(visibleArticles, key = { it.id }) { article ->
+                                        NewsCard(
+                                            article = article,
+                                            isSaved = article.id in savedIds,
+                                            onSaveClick = {
+                                                viewModel.toggleSaved(
+                                                    article,
+                                                    article.id in savedIds
+                                                )
+                                            },
+                                            onClick = { navController.navigate("details/${article.id}") }
+                                        )
                                     }
 
+                                    item {
+                                        val successState = uiState as? NewsUiState.Success
+                                        if (query.isBlank() && successState?.hasMore == true) {
+                                            Button(
+                                                onClick = { viewModel.loadMoreArticles() },
+                                                enabled = !successState.isLoadingMore,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(16.dp)
+                                            ) {
+                                                Text(if (successState.isLoadingMore) "Loading..." else "Load more")
+
+                                            }
+                                        }
+                                        successState?.loadMoreError.let { message ->
+                                            message?.let { text ->
+                                                Text(
+                                                    text = text,
+                                                    modifier = Modifier.padding(16.dp)
+                                                )
+                                            }
+
+                                        }
+
+                                    }
                                 }
                             }
 
@@ -309,6 +336,7 @@ fun Greeting(modifier: Modifier = Modifier) {
                             Button(
                                 onClick = {
                                     selectedCategory = category
+                                    viewModel.selectCategory(category)
                                     navigateTopLevel("list")
                                 },
                                 modifier = Modifier
@@ -348,12 +376,15 @@ fun Greeting(modifier: Modifier = Modifier) {
                     if (article != null) {
                         ArticleDetailScreen(
                             article = article,
+                            isSaved = article.id in savedIds,
+                            onToggleSaved = {
+                                viewModel.toggleSaved(article, article.id in savedIds)
+                            },
                             onBack = { navController.popBackStack() },
                             modifier = modifier
                         )
                     }
                 }
-
 
 
             }

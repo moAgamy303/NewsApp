@@ -17,6 +17,9 @@ class NewsViewModel @Inject constructor(private val newsRepository: NewsReposito
     private val _uiState = MutableStateFlow<NewsUiState>(NewsUiState.Loading)
     val uiState: StateFlow<NewsUiState> = _uiState
 
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing
+
     val savedArticles: StateFlow<List<SavedArticleEntity>> =
         newsRepository.savedArticles.stateIn(
             scope = viewModelScope,
@@ -30,6 +33,19 @@ class NewsViewModel @Inject constructor(private val newsRepository: NewsReposito
         }
     }
 
+    private var currentSearch: String? = null
+    fun selectCategory(category: String) {
+        currentSearch = when (category) {
+            "Launches" -> "launch"
+            "Crewed Missions" -> "astronaut"
+            "Science" -> "telescope"
+            "Mars" -> "Mars"
+            "Deep Space" -> "galaxy"
+            else -> null
+        }
+        loadArticles()
+    }
+
 
     init {
         loadArticles()
@@ -39,7 +55,7 @@ class NewsViewModel @Inject constructor(private val newsRepository: NewsReposito
         viewModelScope.launch {
             _uiState.value = NewsUiState.Loading
             try {
-                val response = newsRepository.getArticles()
+                val response = newsRepository.getArticles(search = currentSearch)
                 _uiState.value = NewsUiState.Success(
                     articles = response.results,
                     hasMore = response.next != null
@@ -64,7 +80,8 @@ class NewsViewModel @Inject constructor(private val newsRepository: NewsReposito
             )
             try {
                 val response = newsRepository.getArticles(
-                    offset = current.articles.size
+                    offset = current.articles.size,
+                    search = currentSearch
                 )
                 val merged = (current.articles + response.results)
                     .distinctBy { it.id }
@@ -79,6 +96,32 @@ class NewsViewModel @Inject constructor(private val newsRepository: NewsReposito
                     isLoadingMore = false,
                     loadMoreError = "Could not load more news."
                 )
+            }
+        }
+    }
+
+    fun refreshArticles() {
+        if (_isRefreshing.value) return
+
+        viewModelScope.launch {
+            _isRefreshing.value = true
+            try {
+                val response = newsRepository.getArticles(
+                    search = currentSearch
+                )
+                _uiState.value = NewsUiState.Success(
+                    articles = response.results,
+                    hasMore = response.next != null
+                )
+            } catch (e: Exception) {
+                val current = _uiState.value as? NewsUiState.Success
+                if (current != null) {
+                    _uiState.value = current.copy(
+                        loadMoreError = "Could not refresh articles"
+                    )
+                }
+            } finally {
+                _isRefreshing.value = false
             }
         }
     }

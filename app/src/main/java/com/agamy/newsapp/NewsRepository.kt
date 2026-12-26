@@ -4,15 +4,16 @@ import kotlinx.coroutines.flow.Flow
 import javax.inject.Inject
 
 class NewsRepository @Inject constructor(
-    private val newsApi: NewsApi ,
+    private val newsApi: NewsApi,
     private val savedArticleDao: SavedArticleDao
 
 ) {
 
     val savedArticles: Flow<List<SavedArticleEntity>> =
         savedArticleDao.getSavedArticles()
-    suspend fun getArticles(offset : Int = 0): ArticlesResponse {
-        return newsApi.getArticles(offset = offset)
+
+    suspend fun getArticles(offset: Int = 0, search: String? = null): ArticlesResponse {
+        return newsApi.getArticles(offset = offset, search = search)
     }
 
     suspend fun toggleSaved(article: Article, isSaved: Boolean) {

@@ -86,7 +86,7 @@ fun NewsCard(
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
-                        text = article.publishedAt.take(10),
+                        text = formatArticleDate(article.publishedAt),
                         color = Color(0xFF7A8799),
                         fontSize = 13.sp
                     )

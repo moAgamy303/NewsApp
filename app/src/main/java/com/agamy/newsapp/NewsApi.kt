@@ -8,7 +8,8 @@ interface NewsApi {
   @GET("articles/")
   suspend fun getArticles(
     @Query("limit") limit: Int = 10,
-    @Query("offset") offset: Int = 0
+    @Query("offset") offset: Int = 0,
+    @Query("search") search: String? = null
   ): ArticlesResponse
 
 }
