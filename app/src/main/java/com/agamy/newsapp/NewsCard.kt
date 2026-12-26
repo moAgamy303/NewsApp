@@ -7,8 +7,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.SegmentedButtonDefaults.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -24,7 +30,10 @@ import coil3.compose.AsyncImage
 @Composable
 fun NewsCard(
     article: Article,
-    onClick: () -> Unit) {
+    isSaved: Boolean,
+    onSaveClick: () -> Unit,
+    onClick: () -> Unit
+) {
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
@@ -81,6 +90,18 @@ fun NewsCard(
                         color = Color(0xFF7A8799),
                         fontSize = 13.sp
                     )
+
+                    IconButton(onClick = onSaveClick) {
+                        Icon(
+                            imageVector = if (isSaved) {
+                                Icons.Filled.Bookmark
+                            } else {
+                                Icons.Outlined.BookmarkBorder
+                            },
+                            contentDescription = if (isSaved) "Remove from saved" else "Save article",
+                            tint = Color(0xFF062B5B)
+                        )
+                    }
                 }
             }
         }

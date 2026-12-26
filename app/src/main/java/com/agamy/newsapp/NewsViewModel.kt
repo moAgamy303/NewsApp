@@ -5,7 +5,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -14,6 +16,19 @@ class NewsViewModel @Inject constructor(private val newsRepository: NewsReposito
 
     private val _uiState = MutableStateFlow<NewsUiState>(NewsUiState.Loading)
     val uiState: StateFlow<NewsUiState> = _uiState
+
+    val savedArticles: StateFlow<List<SavedArticleEntity>> =
+        newsRepository.savedArticles.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = emptyList()
+        )
+
+    fun toggleSaved(article: Article, isSaved: Boolean) {
+        viewModelScope.launch {
+            newsRepository.toggleSaved(article, isSaved)
+        }
+    }
 
 
     init {
