@@ -1,6 +1,5 @@
 package com.agamy.newsapp
 
-import android.R.attr.type
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -134,7 +133,35 @@ fun Greeting(modifier: Modifier = Modifier) {
                                 onClick = { navController.navigate("details/${article.id}") }
                             )
                         }
+
+                        item {
+                            val successState = uiState as? NewsUiState.Success
+                            if (query.isBlank() && successState?.hasMore == true) {
+                                Button(
+                                    onClick = { viewModel.loadMoreArticles()  },
+                                    enabled = !successState.isLoadingMore,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(16.dp)
+                                ) {
+                                    Text(if (successState.isLoadingMore) "Loading..." else "Load more")
+
+                                }
+                            }
+                            successState?.loadMoreError.let { message ->
+                                message?.let { text ->
+                                    Text(
+                                        text = text,
+                                        modifier = Modifier.padding(16.dp)
+                                    )
+                                }
+
+                            }
+
+                        }
                     }
+
+
                 }
 
 

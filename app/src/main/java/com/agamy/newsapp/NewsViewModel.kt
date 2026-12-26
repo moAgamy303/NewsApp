@@ -25,10 +25,45 @@ class NewsViewModel @Inject constructor(private val newsRepository: NewsReposito
             _uiState.value = NewsUiState.Loading
             try {
                 val response = newsRepository.getArticles()
-                _uiState.value = NewsUiState.Success(response)
+                _uiState.value = NewsUiState.Success(
+                    articles = response.results,
+                    hasMore = response.next != null
+                )
             } catch (e: Exception) {
                 Log.e("NewsViewModel", "Failed to load articles", e)
-                _uiState.value = NewsUiState.Error("Could not load news. Check your connection.")
+                _uiState.value = NewsUiState.Error(
+                    "Could not load news. Check your connection."
+                )
+            }
+        }
+    }
+
+    fun loadMoreArticles() {
+        val current = _uiState.value as? NewsUiState.Success ?: return
+        if (current.isLoadingMore || !current.hasMore) return
+
+        viewModelScope.launch {
+            _uiState.value = current.copy(
+                isLoadingMore = true,
+                loadMoreError = null
+            )
+            try {
+                val response = newsRepository.getArticles(
+                    offset = current.articles.size
+                )
+                val merged = (current.articles + response.results)
+                    .distinctBy { it.id }
+
+                _uiState.value = NewsUiState.Success(
+                    articles = merged,
+                    hasMore = response.next != null
+                )
+            } catch (e: Exception) {
+                Log.e("NewsViewModel", "Failed to load more articles", e)
+                _uiState.value = current.copy(
+                    isLoadingMore = false,
+                    loadMoreError = "Could not load more news."
+                )
             }
         }
     }
