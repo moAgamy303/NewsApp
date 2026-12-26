@@ -12,7 +12,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -39,7 +41,9 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import coil3.compose.AsyncImage
+import dagger.hilt.android.AndroidEntryPoint
 
+@AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,7 +67,9 @@ class MainActivity : ComponentActivity() {
 fun Greeting(modifier: Modifier = Modifier) {
 
     val viewModel: NewsViewModel = viewModel()
-    val articles by viewModel.articles.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
+    val articles = (uiState as? NewsUiState.Success)?.articles ?: emptyList()
+
     var query by remember { mutableStateOf("") }
     val navController = rememberNavController()
 
@@ -94,6 +100,30 @@ fun Greeting(modifier: Modifier = Modifier) {
                         .padding(16.dp)
                 )
 
+                when (val state = uiState) {
+                    NewsUiState.Loading -> CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+
+                    )
+
+                    is NewsUiState.Error -> Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp)
+                    ) {
+                        Text(state.message)
+                        Button(onClick = { viewModel.loadArticles() }) {
+                            Text("Retry")
+                        }
+
+
+                    }
+
+                    is NewsUiState.Success -> Unit
+
+                }
+
                 if (visibleArticles.isEmpty()) {
                     Text(text = "No articles found", modifier = Modifier.padding(16.dp))
                 } else {
@@ -120,7 +150,11 @@ fun Greeting(modifier: Modifier = Modifier) {
             val articleId = backStackEntry.arguments?.getInt("articleId")
             val article = articles.find { it.id == articleId }
             if (article != null) {
-                ArticleDetailScreen(article = article, onBack = { navController.popBackStack() } , modifier = modifier)
+                ArticleDetailScreen(
+                    article = article,
+                    onBack = { navController.popBackStack() },
+                    modifier = modifier
+                )
             }
         }
     }

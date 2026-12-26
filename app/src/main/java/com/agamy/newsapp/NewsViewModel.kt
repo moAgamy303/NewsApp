@@ -1,15 +1,19 @@
 package com.agamy.newsapp
 
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import javax.inject.Inject
 
-class NewsViewModel : ViewModel() {
+@HiltViewModel
+class NewsViewModel @Inject constructor(private val newsRepository: NewsRepository) : ViewModel() {
 
-    private val _articles = MutableStateFlow<List<Article>>(emptyList())
-    val articles: StateFlow<List<Article>> = _articles
+    private val _uiState = MutableStateFlow<NewsUiState>(NewsUiState.Loading)
+    val uiState: StateFlow<NewsUiState> = _uiState
 
 
     init {
@@ -18,12 +22,13 @@ class NewsViewModel : ViewModel() {
 
     fun loadArticles() {
         viewModelScope.launch {
+            _uiState.value = NewsUiState.Loading
             try {
-
-                val response = RetrofitClient.newsApi.getArticles()
-                _articles.value = response.results
+                val response = newsRepository.getArticles()
+                _uiState.value = NewsUiState.Success(response)
             } catch (e: Exception) {
-                android.util.Log.e("NewsViewModel", "Error loading articles", e)
+                Log.e("NewsViewModel", "Failed to load articles", e)
+                _uiState.value = NewsUiState.Error("Could not load news. Check your connection.")
             }
         }
     }
