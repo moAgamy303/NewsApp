@@ -60,11 +60,18 @@ class NewsViewModel @Inject constructor(private val newsRepository: NewsReposito
                     articles = response.results,
                     hasMore = response.next != null
                 )
-            } catch (e: Exception) {
-                Log.e("NewsViewModel", "Failed to load articles", e)
-                _uiState.value = NewsUiState.Error(
-                    "Could not load news. Check your connection."
-                )
+            }  catch (e: Exception) {
+                val cached = newsRepository.getCachedArticles(currentSearch)
+
+                _uiState.value = if (cached.isNotEmpty()) {
+                    NewsUiState.Success(
+                        articles = cached,
+                        hasMore = false,
+                        loadMoreError = "You are offline. Showing saved news."
+                    )
+                } else {
+                    NewsUiState.Error("Could not load articles")
+                }
             }
         }
     }

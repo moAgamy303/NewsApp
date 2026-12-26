@@ -5,15 +5,34 @@ import javax.inject.Inject
 
 class NewsRepository @Inject constructor(
     private val newsApi: NewsApi,
-    private val savedArticleDao: SavedArticleDao
+    private val savedArticleDao: SavedArticleDao,
+    private val cachedArticleDao: CachedArticleDao
+
 
 ) {
 
     val savedArticles: Flow<List<SavedArticleEntity>> =
         savedArticleDao.getSavedArticles()
 
-    suspend fun getArticles(offset: Int = 0, search: String? = null): ArticlesResponse {
-        return newsApi.getArticles(offset = offset, search = search)
+    suspend fun getArticles(
+        offset: Int = 0,
+        search: String? = null
+    ): ArticlesResponse {
+        val response = newsApi.getArticles(
+            offset = offset,
+            search = search
+        )
+        if (offset == 0) {
+            val searchKey = search ?: "all"
+            cachedArticleDao.clear(searchKey)
+            cachedArticleDao.insertAll(
+                response.results.mapIndexed { index, article ->
+                    article.toCachedEntity(searchKey, index)
+                }
+            )
+        }
+
+        return response
     }
 
     suspend fun toggleSaved(article: Article, isSaved: Boolean) {
@@ -29,5 +48,15 @@ class NewsRepository @Inject constructor(
         )
         if (isSaved) savedArticleDao.delete(entity)
         else savedArticleDao.insert(entity)
+    }
+
+
+    suspend fun getCachedArticles(
+        search: String?
+    ): List<Article> {
+        val searchKey = search ?: "all"
+        return cachedArticleDao
+            .getCachedArticles(searchKey)
+            .map { it.toArticle() }
     }
 }
