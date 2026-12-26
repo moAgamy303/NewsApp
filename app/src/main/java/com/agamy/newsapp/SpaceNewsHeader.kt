@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
@@ -38,7 +39,12 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun SpaceNewsHeader(
     query: String,
-    onQueryChange: (String) -> Unit
+    onQueryChange: (String) -> Unit,
+    onNotificationClick: () -> Unit,
+    onProfileClick: () -> Unit,
+    onMicClick: () -> Unit,
+    onFilterClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
         color = Color(0xFF062B5B),
@@ -77,7 +83,7 @@ fun SpaceNewsHeader(
                         fontSize = 14.sp
                     )
                 }
-                IconButton(onClick = { }) {
+                IconButton(onClick = onNotificationClick ) {
                     Icon(
                         imageVector = Icons.Outlined.Notifications,
                         contentDescription = "Notifications",
@@ -91,11 +97,13 @@ fun SpaceNewsHeader(
                         .background(Color(0xFF0B3D73)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Person,
-                        contentDescription = "Profile",
-                        tint = White
-                    )
+                    IconButton(onClick = onProfileClick) {
+                        Icon(
+                            imageVector = Icons.Outlined.Person,
+                            contentDescription = "Profile",
+                            tint = Color.White
+                        )
+                    }
                 }
             }
 
@@ -114,24 +122,30 @@ fun SpaceNewsHeader(
                 },
                 trailingIcon = {
                     Row {
-                        Icon(
-                            imageVector = Icons.Outlined.Mic,
-                            contentDescription = null,
-                            tint = Color(0xFF062B5B)
-                        )
+                        IconButton(onClick = onMicClick) {
+                            Icon(
+                                imageVector = Icons.Outlined.Mic,
+                                contentDescription = "Voice search"
+                            )
+                        }
                         Spacer(Modifier.width(12.dp))
-                        Icon(
-                            imageVector = Icons.Outlined.Tune,
-                            contentDescription = null,
-                            tint = Color(0xFF062B5B)
-                        )
+                        IconButton(onClick = onFilterClick) {
+                            Icon(
+                                imageVector = Icons.Outlined.Tune,
+                                contentDescription = "Reset filters"
+                            )
+                        }
                     }
                 },
                 singleLine = true,
                 shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = White,
-                    unfocusedContainerColor = White,
+                    focusedContainerColor = MaterialTheme.colorScheme.surface,
+                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     focusedBorderColor = Color.Transparent,
                     unfocusedBorderColor = Color.Transparent
                 ),

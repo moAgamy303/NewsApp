@@ -50,13 +50,12 @@ fun ArticleDetailScreen(
 
         }
 
-        AsyncImage(
-            model = article.imageUrl,
+        ArticleImage(
+            imageUrl = article.imageUrl,
             contentDescription = article.title,
-            contentScale = ContentScale.Crop,
             modifier = Modifier
                 .fillMaxWidth()
-                .height(200.dp)
+                .height(190.dp)
         )
         Text(text = article.title, fontWeight = FontWeight.Bold)
         Text(text = article.summary)

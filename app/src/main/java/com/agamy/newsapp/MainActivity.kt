@@ -1,9 +1,13 @@
 package com.agamy.newsapp
 
+import android.content.Intent
 import android.os.Bundle
+import android.speech.RecognizerIntent
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -57,6 +61,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -65,6 +70,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import coil3.compose.AsyncImage
 import dagger.hilt.android.AndroidEntryPoint
+import java.util.Locale
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -72,12 +78,18 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            NewsAppTheme {
+
+            val viewModel: NewsViewModel = hiltViewModel()
+            val darkMode by viewModel.darkMode.collectAsState()
+
+            NewsAppTheme(darkTheme = darkMode) {
                 Scaffold(
-                    containerColor = Color(0xFFF4F7FB)
+                    containerColor = MaterialTheme.colorScheme.background
+
 
                 ) { innerPadding ->
                     Greeting(
+                        viewModel = viewModel,
                         modifier = Modifier.padding(innerPadding)
                     )
                 }
@@ -87,10 +99,12 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun Greeting(modifier: Modifier = Modifier) {
+fun Greeting(
+    viewModel: NewsViewModel,
+    modifier: Modifier = Modifier
+) {
 
 
-    val viewModel: NewsViewModel = viewModel()
     val uiState by viewModel.uiState.collectAsState()
     val articles = (uiState as? NewsUiState.Success)?.articles ?: emptyList()
 
@@ -115,8 +129,7 @@ fun Greeting(modifier: Modifier = Modifier) {
             launchSingleTop = true
             restoreState = true
         }
-    }
-    /*val visibleArticles = articles.filter { article ->
+    }/*val visibleArticles = articles.filter { article ->
 
         query.isBlank() ||
                 article.title.contains(query, ignoreCase = true) ||
@@ -153,13 +166,28 @@ fun Greeting(modifier: Modifier = Modifier) {
       }*/
 
     val visibleArticles = articles.filter { article ->
-        query.isBlank() ||
-                article.title.contains(query, ignoreCase = true) ||
-                article.summary.contains(query, ignoreCase = true)
+        query.isBlank() || article.title.contains(
+            query,
+            ignoreCase = true
+        ) || article.summary.contains(query, ignoreCase = true)
     }
 
     val isRefreshing by viewModel.isRefreshing.collectAsState()
 
+    val voiceSearchLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val spokenText = result.data
+            ?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)
+            ?.firstOrNull()
+
+        if (!spokenText.isNullOrBlank()) {
+            query = spokenText
+        }
+    }
+
+
+    val darkMode by viewModel.darkMode.collectAsState()
 
 
     Column(modifier = modifier.fillMaxSize()) {
@@ -169,14 +197,45 @@ fun Greeting(modifier: Modifier = Modifier) {
 
                 composable("list") {
                     Column(
-                        modifier = modifier
-                            .fillMaxSize(),
+                        modifier = modifier.fillMaxSize(),
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
 
                         SpaceNewsHeader(
                             query = query,
-                            onQueryChange = { query = it }
+                            onQueryChange = { query = it },
+                            onNotificationClick = {
+                                selectedCategory = "All"
+                                viewModel.selectCategory("All")
+                                viewModel.refreshArticles()
+                            },
+                            onProfileClick = {
+                                navigateTopLevel("profile")
+                            },
+                            onMicClick = {
+                                val intent = Intent(
+                                    RecognizerIntent.ACTION_RECOGNIZE_SPEECH
+                                ).apply {
+                                    putExtra(
+                                        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+                                    )
+                                    putExtra(
+                                        RecognizerIntent.EXTRA_LANGUAGE,
+                                        Locale.US.toLanguageTag()
+                                    )
+                                    putExtra(
+                                        RecognizerIntent.EXTRA_PROMPT,
+                                        "Say a space topic"
+                                    )
+                                }
+                                voiceSearchLauncher.launch(intent)
+                            },
+                            onFilterClick = {
+                                query = ""
+                                selectedCategory = "All"
+                                viewModel.selectCategory("All")
+                            }
                         )
                         LazyRow(
                             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
@@ -194,8 +253,8 @@ fun Greeting(modifier: Modifier = Modifier) {
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = Color(0xFF062B5B),
                                         selectedLabelColor = Color.White,
-                                        containerColor = Color.White,
-                                        labelColor = Color(0xFF062B5B)
+                                        containerColor = MaterialTheme.colorScheme.surface,
+                                        labelColor = MaterialTheme.colorScheme.onSurface
                                     )
                                 )
                             }
@@ -228,8 +287,7 @@ fun Greeting(modifier: Modifier = Modifier) {
 
                             Text(text = "No articles found", modifier = Modifier.padding(16.dp))
                         } else {
-                            @OptIn(ExperimentalMaterial3Api::class)
-                            PullToRefreshBox(
+                            @OptIn(ExperimentalMaterial3Api::class) PullToRefreshBox(
                                 isRefreshing = isRefreshing,
                                 onRefresh = { viewModel.refreshArticles() },
                                 modifier = Modifier.weight(1f)
@@ -241,12 +299,10 @@ fun Greeting(modifier: Modifier = Modifier) {
                                             isSaved = article.id in savedIds,
                                             onSaveClick = {
                                                 viewModel.toggleSaved(
-                                                    article,
-                                                    article.id in savedIds
+                                                    article, article.id in savedIds
                                                 )
                                             },
-                                            onClick = { navController.navigate("details/${article.id}") }
-                                        )
+                                            onClick = { navController.navigate("details/${article.id}") })
                                     }
 
                                     item {
@@ -266,8 +322,7 @@ fun Greeting(modifier: Modifier = Modifier) {
                                         successState?.loadMoreError.let { message ->
                                             message?.let { text ->
                                                 Text(
-                                                    text = text,
-                                                    modifier = Modifier.padding(16.dp)
+                                                    text = text, modifier = Modifier.padding(16.dp)
                                                 )
                                             }
 
@@ -303,16 +358,11 @@ fun Greeting(modifier: Modifier = Modifier) {
                             LazyColumn {
                                 items(savedArticles, key = { it.id }) { saved ->
                                     val article = saved.toArticle()
-                                    NewsCard(
-                                        article = article,
-                                        isSaved = true,
-                                        onSaveClick = {
-                                            viewModel.toggleSaved(article, true)
-                                        },
-                                        onClick = {
-                                            navController.navigate("details/${article.id}")
-                                        }
-                                    )
+                                    NewsCard(article = article, isSaved = true, onSaveClick = {
+                                        viewModel.toggleSaved(article, true)
+                                    }, onClick = {
+                                        navController.navigate("details/${article.id}")
+                                    })
                                 }
                             }
                         }
@@ -320,50 +370,19 @@ fun Greeting(modifier: Modifier = Modifier) {
                 }
 
                 composable("discover") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(20.dp)
-                    ) {
-                        Text(
-                            text = "Discover",
-                            color = Color(0xFF062B5B),
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        categories.forEach { category ->
-                            Button(
-                                onClick = {
-                                    selectedCategory = category
-                                    viewModel.selectCategory(category)
-                                    navigateTopLevel("list")
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 6.dp)
-                            ) {
-                                Text(category)
-                            }
-                        }
-                    }
+                    DiscoverScreen(onCategorySelected = { category ->
+                        selectedCategory = category
+                        viewModel.selectCategory(category)
+                        navigateTopLevel("list")
+                    })
                 }
 
                 composable("profile") {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(20.dp)
-                    ) {
-                        Text(
-                            text = "Profile",
-                            color = Color(0xFF062B5B),
-                            fontSize = 28.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Spacer(Modifier.height(16.dp))
-                        Text("Saved articles: ${savedArticles.size}")
-                    }
+                    ProfileScreen(
+                        savedCount = savedArticles.size,
+                        darkMode = darkMode,
+                        onDarkModeChange = { viewModel.setDarkMode(it) },
+                        onOpenSaved = { navigateTopLevel("saved") })
                 }
                 composable(
                     "details/{articleId}",
@@ -392,31 +411,28 @@ fun Greeting(modifier: Modifier = Modifier) {
 
         }
         if (currentRoute != "details/{articleId}") {
-            NavigationBar(containerColor = Color.White) {
+            NavigationBar(    containerColor = MaterialTheme.colorScheme.surface
+            ) {
                 NavigationBarItem(
                     selected = currentRoute == "list",
                     onClick = { navigateTopLevel("list") },
                     icon = { Icon(Icons.Filled.Home, contentDescription = null) },
-                    label = { Text("Home") }
-                )
+                    label = { Text("Home") })
                 NavigationBarItem(
                     selected = currentRoute == "discover",
                     onClick = { navigateTopLevel("discover") },
                     icon = { Icon(Icons.Outlined.Explore, contentDescription = null) },
-                    label = { Text("Discover") }
-                )
+                    label = { Text("Discover") })
                 NavigationBarItem(
                     selected = currentRoute == "saved",
                     onClick = { navigateTopLevel("saved") },
                     icon = { Icon(Icons.Outlined.BookmarkBorder, contentDescription = null) },
-                    label = { Text("Saved") }
-                )
+                    label = { Text("Saved") })
                 NavigationBarItem(
                     selected = currentRoute == "profile",
                     onClick = { navigateTopLevel("profile") },
                     icon = { Icon(Icons.Outlined.Person, contentDescription = null) },
-                    label = { Text("Profile") }
-                )
+                    label = { Text("Profile") })
             }
         }
     }
@@ -434,8 +450,7 @@ fun SavedArticleEntity.toArticle(): Article {
         newsSite = newsSite,
         publishedAt = publishedAt
     )
-}
-/*
+}/*
 @Composable
 fun NewsCard(
     article: Article,

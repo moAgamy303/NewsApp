@@ -14,6 +14,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButtonDefaults.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,22 +38,22 @@ fun NewsCard(
     Card(
         onClick = onClick,
         shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
         Column {
-            AsyncImage(
-                model = article.imageUrl,
+            ArticleImage(
+                imageUrl = article.imageUrl,
                 contentDescription = article.title,
-                contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(190.dp)
             )
-
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     text = article.title,
@@ -68,7 +69,8 @@ fun NewsCard(
 
                 Text(
                     text = article.summary,
-                    color = Color(0xFF5B6B82),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    ,
                     fontSize = 15.sp,
                     lineHeight = 22.sp,
                     maxLines = 2,
@@ -87,7 +89,8 @@ fun NewsCard(
                     Spacer(Modifier.weight(1f))
                     Text(
                         text = formatArticleDate(article.publishedAt),
-                        color = Color(0xFF7A8799),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        ,
                         fontSize = 13.sp
                     )
 

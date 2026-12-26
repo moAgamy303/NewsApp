@@ -12,7 +12,11 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class NewsViewModel @Inject constructor(private val newsRepository: NewsRepository) : ViewModel() {
+class NewsViewModel @Inject constructor(
+    private val newsRepository: NewsRepository,
+    private val themeSettingsRepository: ThemeSettingsRepository
+
+) : ViewModel() {
 
     private val _uiState = MutableStateFlow<NewsUiState>(NewsUiState.Loading)
     val uiState: StateFlow<NewsUiState> = _uiState
@@ -60,7 +64,7 @@ class NewsViewModel @Inject constructor(private val newsRepository: NewsReposito
                     articles = response.results,
                     hasMore = response.next != null
                 )
-            }  catch (e: Exception) {
+            } catch (e: Exception) {
                 val cached = newsRepository.getCachedArticles(currentSearch)
 
                 _uiState.value = if (cached.isNotEmpty()) {
@@ -130,6 +134,20 @@ class NewsViewModel @Inject constructor(private val newsRepository: NewsReposito
             } finally {
                 _isRefreshing.value = false
             }
+        }
+    }
+
+
+    val darkMode: StateFlow<Boolean> =
+        themeSettingsRepository.darkMode.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(5_000),
+            initialValue = false
+        )
+
+    fun setDarkMode(enabled: Boolean) {
+        viewModelScope.launch {
+            themeSettingsRepository.setDarkMode(enabled)
         }
     }
 }

@@ -64,4 +64,11 @@ object AppModule {
     fun provideCachedArticleDao(
         database: NewsDatabase
     ): CachedArticleDao = database.cachedArticleDao()
+
+
+    @Provides
+    @Singleton
+    fun provideThemeSettingsRepository(
+        repository: DataStoreThemeSettingsRepository
+    ): ThemeSettingsRepository = repository
 }
